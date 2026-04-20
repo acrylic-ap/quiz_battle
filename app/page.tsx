@@ -47,8 +47,33 @@ export default function App() {
   const [isJoined, setIsJoined] = useState<boolean>(false);
   const [roomCode, setRoomCode] = useState<string>("toeic100");
   const [activeTab, setActiveTab] = useState<
-    "flashcard" | "quiz" | "leaderboard"
+    "flashcard" | "quiz" | "inputQuiz" | "leaderboard"
   >("flashcard");
+
+  const [userInput, setUserInput] = useState<string>("");
+
+  const handleInputSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!quizData || feedback !== null) return;
+
+    const isCorrect =
+      userInput.trim().toLowerCase() === quizData.target.word.toLowerCase();
+
+    if (isCorrect) {
+      setFeedback("correct");
+      const newScore = studyScore + 3; // 주관식은 점수를 더 많이!
+      setStudyScore(newScore);
+      updateScoreInDB(newScore);
+
+      setTimeout(() => {
+        setUserInput("");
+        generateQuiz();
+      }, 1000);
+    } else {
+      setFeedback("wrong");
+      setTimeout(() => setFeedback(null), 1000);
+    }
+  };
 
   const [user, setUser] = useState<User | null>(null);
   const [nickname, setNickname] = useState<string>("");
@@ -344,23 +369,75 @@ export default function App() {
 
       {/* 탭 내비게이션 */}
       <div className="w-full max-w-md bg-slate-200/50 rounded-2xl p-1.5 mb-6 flex gap-1 border border-slate-200">
-        {(["flashcard", "quiz", "leaderboard"] as const).map((tab) => (
-          <button
-            key={tab}
-            onClick={() => setActiveTab(tab)}
-            className={`flex-1 py-3 text-sm font-black rounded-xl transition-all ${
-              activeTab === tab
-                ? "bg-white text-blue-600 shadow-sm"
-                : "text-slate-500 hover:text-slate-700"
-            }`}
-          >
-            {tab === "flashcard" ? "CARD" : tab === "quiz" ? "QUIZ" : "RANK"}
-          </button>
-        ))}
+        {(["flashcard", "quiz", "inputQuiz", "leaderboard"] as const).map(
+          (tab) => (
+            <button
+              key={tab}
+              onClick={() => setActiveTab(tab)}
+              className={`flex-1 py-3 text-sm font-black rounded-xl transition-all ${
+                activeTab === tab
+                  ? "bg-white text-blue-600 shadow-sm"
+                  : "text-slate-500 hover:text-slate-700"
+              }`}
+            >
+              {tab === "flashcard"
+                ? "CARD"
+                : tab === "quiz"
+                  ? "QUIZ"
+                  : tab === "leaderboard"
+                    ? "RANK"
+                    : "INPUT QUIZ"}
+            </button>
+          ),
+        )}
       </div>
 
       {/* 메인 컨텐츠 */}
       <div className="w-full max-w-md">
+        {/* 컨텐츠 영역: Input Quiz 모드 */}
+        {activeTab === "inputQuiz" && quizData && (
+          <div className="animate-in fade-in zoom-in-95 duration-300">
+            <div className="bg-white p-10 rounded-[40px] shadow-sm border border-slate-100 text-center mb-6">
+              <p className="text-xs font-black text-purple-500 mb-2 uppercase tracking-widest">
+                What is the English word for?
+              </p>
+              <h2 className="text-3xl font-black text-slate-800 break-keep">
+                {quizData.target.meaning}
+              </h2>
+            </div>
+
+            <form onSubmit={handleInputSubmit} className="space-y-4">
+              <input
+                type="text"
+                autoFocus
+                value={userInput}
+                onChange={(e) => setUserInput(e.target.value)}
+                disabled={feedback === "correct"}
+                className={`w-full px-6 py-5 rounded-2xl border-4 outline-none font-black text-2xl text-center transition-all ${
+                  feedback === "correct"
+                    ? "border-green-500 bg-green-50 text-green-700"
+                    : feedback === "wrong"
+                      ? "border-red-500 bg-red-50 animate-bounce" // 간단한 애니메이션 효과
+                      : "border-slate-100 bg-white focus:border-blue-500"
+                }`}
+                placeholder="단어를 입력하세요..."
+              />
+              <button
+                type="submit"
+                className="w-full bg-slate-800 text-white font-black py-5 rounded-2xl shadow-lg active:scale-95 transition-all"
+              >
+                정답 확인
+              </button>
+            </form>
+
+            {feedback === "wrong" && (
+              <p className="text-center mt-4 text-red-500 font-bold animate-pulse">
+                다시 한번 생각해보세요!
+              </p>
+            )}
+          </div>
+        )}
+
         {activeTab === "flashcard" && (
           <div className="animate-in fade-in slide-in-from-bottom-4 duration-500">
             <div
